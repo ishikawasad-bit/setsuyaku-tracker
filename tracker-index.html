@@ -1,0 +1,1735 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>節約貯金トラッカー</title>
+    <script id="hatch-space-target">
+      (() => {
+        const params = new URLSearchParams(location.hash.slice(1));
+        const root = document.documentElement;
+        if (params.get("hatch_target") === "tv") root.dataset.hatchTarget = "tv";
+        const widget = params.get("hatch_view") === "widget";
+        root.dataset.hatchView = widget ? "widget" : "app";
+        if (widget) {
+          root.dataset.hatchWidget = params.get("hatch_widget") || "default";
+          root.dataset.hatchInstance = params.get("hatch_instance") || "";
+          const sizes = ["small", "medium", "large", "watch", "watch_round"];
+          root.dataset.hatchSize = sizes.includes(params.get("hatch_size")) ? params.get("hatch_size") : "small";
+          const style = document.createElement("style");
+          style.textContent = 'html[data-hatch-view="widget"], html[data-hatch-view="widget"] body { background: transparent; }';
+          document.head.prepend(style);
+        }
+      })();
+    </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700;900&family=Zen+Kaku+Gothic+New:wght@400;500;700;900&display=swap" rel="stylesheet" />
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #f4f6f1;
+        --surface: #ffffff;
+        --surface-2: #eef3ea;
+        --ink: #1c2a1e;
+        --ink-soft: #4c5b4e;
+        --ink-faint: #7d8a7e;
+        --line: #dde5d8;
+        --green: #1e7a46;
+        --green-deep: #14532d;
+        --green-soft: #e2f0e4;
+        --gold: #d9930d;
+        --gold-soft: #fdf0d3;
+        --gold-ink: #8a5c00;
+        --danger: #b3402e;
+        --shadow: 0 2px 10px rgba(28, 60, 35, .08), 0 12px 32px rgba(28, 60, 35, .07);
+        --radius: 18px;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #10160f;
+          --surface: #1a221a;
+          --surface-2: #222c21;
+          --ink: #eef4ec;
+          --ink-soft: #b9c6b7;
+          --ink-faint: #8b9a89;
+          --line: #2e3b2d;
+          --green: #4cc07a;
+          --green-deep: #9adbb2;
+          --green-soft: #22392a;
+          --gold: #f0b53a;
+          --gold-soft: #3a2f14;
+          --gold-ink: #f5cd72;
+          --danger: #e88a76;
+          --shadow: 0 2px 10px rgba(0,0,0,.35), 0 12px 32px rgba(0,0,0,.3);
+        }
+      }
+      * { box-sizing: border-box; }
+      html, body { margin: 0; padding: 0; }
+      body {
+        background: var(--bg);
+        color: var(--ink);
+        font-family: "Zen Kaku Gothic New", "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Noto Sans JP", sans-serif;
+        -webkit-font-smoothing: antialiased;
+        line-height: 1.6;
+      }
+      button { font-family: inherit; cursor: pointer; }
+      button, [role="button"] { min-height: 2.25rem; }
+
+      .app { max-width: 660px; margin: 0 auto; padding: 20px 16px 56px; }
+
+      /* ---------- 貯金ヘッダー ---------- */
+      .jar-card {
+        background: var(--green-deep);
+        color: #f2f8f0;
+        border-radius: 24px;
+        padding: 26px 24px 22px;
+        box-shadow: var(--shadow);
+        position: relative;
+        overflow: hidden;
+      }
+      @media (prefers-color-scheme: dark) {
+        .jar-card { background: #173d24; }
+      }
+      .jar-card .label {
+        font-size: 13px; font-weight: 700; letter-spacing: .12em; opacity: .85;
+        display: flex; align-items: center; gap: 8px;
+      }
+      .jar-card .label::before {
+        content: ""; width: 8px; height: 8px; border-radius: 50%;
+        background: var(--gold); display: inline-block;
+      }
+      .total-row { display: flex; align-items: baseline; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
+      .total-num {
+        font-family: "Zen Maru Gothic", sans-serif;
+        font-weight: 900; font-size: clamp(44px, 11vw, 60px); line-height: 1.05;
+        font-variant-numeric: tabular-nums; letter-spacing: .01em;
+      }
+      .total-unit { font-size: 20px; font-weight: 700; opacity: .9; }
+      .total-sub { font-size: 14px; opacity: .85; margin-top: 2px; }
+      .total-sub strong { color: #ffd97a; font-weight: 900; }
+
+      .progress-wrap { margin-top: 18px; }
+      .progress-meta {
+        display: flex; justify-content: space-between; align-items: baseline;
+        font-size: 13px; font-weight: 700; margin-bottom: 7px; gap: 8px; flex-wrap: wrap;
+      }
+      .progress-meta .pct { font-family: "Zen Maru Gothic", sans-serif; font-size: 17px; font-weight: 900; color: #ffd97a; }
+      .progress-track {
+        height: 16px; border-radius: 999px; background: rgba(255,255,255,.22);
+        overflow: hidden; position: relative;
+      }
+      .progress-fill {
+        height: 100%; width: 0%; border-radius: 999px;
+        background: linear-gradient(90deg, #f5b82e, #ffd97a);
+        transition: width .7s cubic-bezier(.22, 1, .36, 1);
+      }
+      .goal-banner {
+        display: none; margin-top: 16px; background: rgba(255,217,122,.18);
+        border: 1.5px solid #ffd97a; color: #ffe9ad; border-radius: 12px;
+        padding: 10px 14px; font-weight: 900; font-size: 15px; text-align: center;
+      }
+      .goal-banner.show { display: block; }
+      .session-note { margin-top: 14px; font-size: 12px; opacity: .75; }
+      .jar-stats {
+        display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 16px;
+      }
+      @media (max-width: 480px) { .jar-stats { grid-template-columns: 1fr 1fr; } }
+      .jar-stat {
+        background: rgba(255,255,255,.13); border: 1px solid rgba(255,255,255,.16);
+        border-radius: 14px; padding: 10px 12px;
+      }
+      .jar-stat .s-label { font-size: 11px; font-weight: 700; letter-spacing: .06em; opacity: .85; }
+      .jar-stat .s-value { font-family: "Zen Maru Gothic", sans-serif; font-weight: 900; font-size: 19px; line-height: 1.25; font-variant-numeric: tabular-nums; }
+      .jar-stat .s-value small { font-size: 12px; font-weight: 700; }
+      .progress-track { position: relative; }
+      .progress-ticks { position: absolute; inset: 0; pointer-events: none; }
+      .progress-ticks i { position: absolute; top: 0; bottom: 0; width: 2px; background: rgba(20,83,45,.35); }
+      .milestone-note { margin-top: 8px; font-size: 12.5px; font-weight: 700; opacity: .92; }
+      .confetti-piece { position: absolute; width: 8px; height: 12px; border-radius: 2px; pointer-events: none; opacity: 0; z-index: 3; }
+      .confetti-piece.go { animation: confettiFall 1.15s ease-out forwards; }
+      @keyframes confettiFall {
+        0% { opacity: 1; transform: translateY(0) rotate(0deg); }
+        100% { opacity: 0; transform: translateY(120px) rotate(340deg); }
+      }
+
+      .fly-coin {
+        position: absolute; font-family: "Zen Maru Gothic", sans-serif; font-weight: 900;
+        color: #ffd97a; font-size: 22px; pointer-events: none; opacity: 0;
+        text-shadow: 0 2px 8px rgba(0,0,0,.25); white-space: nowrap;
+      }
+      .fly-coin.go { animation: flyUp 1s ease-out forwards; }
+      @keyframes flyUp {
+        0% { opacity: 0; transform: translateY(10px) scale(.8); }
+        18% { opacity: 1; transform: translateY(0) scale(1.08); }
+        100% { opacity: 0; transform: translateY(-46px) scale(1); }
+      }
+      @keyframes pulseTotal {
+        0% { transform: scale(1); } 30% { transform: scale(1.045); } 100% { transform: scale(1); }
+      }
+      .total-num.pulse { animation: pulseTotal .45s ease; }
+
+      /* ---------- セクション見出し ---------- */
+      .sec-head { margin: 30px 2px 6px; display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+      .sec-head h2 {
+        font-family: "Zen Maru Gothic", sans-serif; font-size: 20px; font-weight: 900; margin: 0;
+      }
+      .sec-head .hint { font-size: 12.5px; color: var(--ink-faint); font-weight: 500; }
+      .sec-lede { margin: 0 2px 14px; font-size: 13.5px; color: var(--ink-soft); }
+
+      /* ---------- メニューボタン ---------- */
+      .menu-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+      @media (max-width: 430px) { .menu-grid { grid-template-columns: 1fr; } }
+      .menu-btn {
+        text-align: left; border: 1.5px solid var(--line); background: var(--surface);
+        border-radius: var(--radius); padding: 16px 16px 14px; width: 100%;
+        box-shadow: 0 1px 4px rgba(28,60,35,.05);
+        transition: transform .12s ease, border-color .12s ease, box-shadow .12s ease;
+        position: relative; color: var(--ink);
+        -webkit-tap-highlight-color: transparent;
+      }
+      .menu-btn:active { transform: scale(.975); }
+      .menu-btn:hover { border-color: var(--green); box-shadow: var(--shadow); }
+      .menu-btn:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+      .menu-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+      .menu-name { font-family: "Zen Maru Gothic", sans-serif; font-weight: 900; font-size: 17.5px; line-height: 1.35; }
+      .menu-desc { font-size: 12px; color: var(--ink-faint); margin-top: 2px; line-height: 1.45; }
+      .count-badge {
+        flex: none; min-width: 34px; height: 34px; padding: 0 8px; border-radius: 999px;
+        background: var(--surface-2); color: var(--ink-soft);
+        display: inline-flex; align-items: center; justify-content: center;
+        font-weight: 900; font-size: 14px; font-variant-numeric: tabular-nums;
+      }
+      .count-badge.done { background: var(--green); color: #fff; }
+      @media (prefers-color-scheme: dark) { .count-badge.done { color: #0d2415; } }
+      .menu-amount {
+        margin-top: 10px; display: flex; align-items: baseline; gap: 4px;
+        color: var(--green); font-family: "Zen Maru Gothic", sans-serif;
+      }
+      .menu-amount .per-label { font-size: 13px; font-weight: 900; color: var(--ink-soft); font-family: "Zen Kaku Gothic New", sans-serif; margin-right: 2px; }
+      .menu-amount .plus { font-size: 24px; font-weight: 900; }
+      .menu-amount .num { font-size: 30px; font-weight: 900; font-variant-numeric: tabular-nums; line-height: 1; }
+      .menu-amount .yen { font-size: 15px; font-weight: 700; }
+      .menu-plan { margin-top: 10px; display: flex; align-items: center; gap: 8px; }
+      .plan-text { font-size: 12px; color: var(--ink-soft); font-weight: 700; }
+
+      /* ---------- 人数切り替え ---------- */
+      .persons-bar {
+        display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+        background: var(--surface); border: 1.5px solid var(--line);
+        border-radius: 999px; padding: 8px 8px 8px 16px; margin-bottom: 14px;
+        box-shadow: 0 1px 4px rgba(28,60,35,.05);
+      }
+      .persons-bar .persons-label { font-weight: 900; font-size: 13.5px; white-space: nowrap; }
+      .persons-bar .persons-note { font-size: 12.5px; color: var(--ink-faint); font-weight: 700; flex: 1; min-width: 140px; }
+      .persons-toggle {
+        display: inline-flex; background: var(--surface-2); border: 1.5px solid var(--line);
+        border-radius: 999px; padding: 3px; gap: 3px;
+      }
+      .persons-toggle button {
+        border: none; background: transparent; color: var(--ink-soft);
+        border-radius: 999px; padding: 8px 18px; font-weight: 900; font-size: 14px; min-height: 40px;
+        white-space: nowrap;
+      }
+      .persons-toggle button.is-active { background: var(--green); color: #fff; }
+      @media (prefers-color-scheme: dark) { .persons-toggle button.is-active { color: #0d2415; } }
+      .persons-toggle button:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+      .persons-badge {
+        flex: none; display: inline-flex; align-items: center;
+        font-size: 11px; font-weight: 900; letter-spacing: .03em;
+        padding: 2px 8px; border-radius: 999px; white-space: nowrap;
+        background: var(--surface-2); color: var(--ink-soft); border: 1px solid var(--line);
+      }
+      .persons-badge.is-solo { background: var(--gold-soft); color: var(--gold-ink); border-color: var(--gold); }
+      .plan-row .p-amts { display: flex; flex-direction: column; align-items: flex-end; gap: 1px; }
+      .plan-row .p-amt-sub { font-weight: 700; color: var(--ink-soft); font-size: 12.5px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+      /* ---------- 1回あたりの貯金額リスト ---------- */
+      .plan-card {
+        background: var(--surface); border: 1.5px solid var(--line);
+        border-radius: var(--radius); padding: 6px 18px; box-shadow: 0 1px 4px rgba(28,60,35,.05);
+      }
+      .plan-row {
+        display: flex; align-items: baseline; gap: 10px; padding: 11px 0;
+        border-bottom: 1px dashed var(--line); font-size: 14px;
+      }
+      .plan-row:last-child { border-bottom: none; }
+      .plan-row .p-name { font-weight: 700; flex: 1; min-width: 0; }
+      .plan-row .p-times { color: var(--ink-faint); font-size: 12.5px; white-space: nowrap; }
+      .plan-row .p-amt { font-weight: 900; color: var(--green); font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+      /* ---------- 履歴 ---------- */
+      .history-card {
+        background: var(--surface); border: 1.5px solid var(--line);
+        border-radius: var(--radius); padding: 6px 18px; box-shadow: 0 1px 4px rgba(28,60,35,.05);
+      }
+      .hist-empty { padding: 20px 0; text-align: center; color: var(--ink-faint); font-size: 13.5px; }
+      .hist-row {
+        display: flex; align-items: baseline; gap: 10px; padding: 10px 0;
+        border-bottom: 1px dashed var(--line); font-size: 14px;
+      }
+      .hist-row:last-child { border-bottom: none; }
+      .hist-row .h-name { font-weight: 700; flex: 1; min-width: 0; }
+      .hist-row .h-time { color: var(--ink-faint); font-size: 12.5px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+      .hist-row .h-amt { font-weight: 900; color: var(--green); font-variant-numeric: tabular-nums; white-space: nowrap; }
+      .hist-actions { display: flex; gap: 10px; margin-top: 14px; flex-wrap: wrap; }
+      .btn-ghost {
+        border: 1.5px solid var(--line); background: var(--surface); color: var(--ink-soft);
+        border-radius: 999px; padding: 8px 18px; font-weight: 700; font-size: 13.5px;
+        min-height: 2.5rem;
+      }
+      .btn-ghost:hover { border-color: var(--green); color: var(--green); }
+      .btn-ghost:disabled { opacity: .4; cursor: default; }
+      .btn-ghost:disabled:hover { border-color: var(--line); color: var(--ink-soft); }
+      .btn-danger:hover { border-color: var(--danger); color: var(--danger); }
+
+      /* ---------- 日付バー ---------- */
+      .date-bar {
+        margin-top: 16px; background: var(--surface); border: 1.5px solid var(--line);
+        border-radius: 999px; padding: 8px 8px 8px 16px;
+        display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+        box-shadow: 0 1px 4px rgba(28,60,35,.05);
+      }
+      .date-bar .date-main { display: flex; align-items: center; gap: 9px; flex: 1; min-width: 180px; }
+      .date-bar .cal-ico { font-size: 18px; line-height: 1; }
+      .date-bar .date-label { font-weight: 900; font-size: 15px; line-height: 1.2; }
+      .date-bar .date-label small { display: block; font-size: 11.5px; font-weight: 700; color: var(--ink-faint); letter-spacing: .02em; }
+      .date-bar .today-pill {
+        background: var(--gold); color: #231a00; font-size: 11px; font-weight: 900;
+        padding: 3px 8px; border-radius: 999px; letter-spacing: .04em; white-space: nowrap;
+      }
+      @media (prefers-color-scheme: dark) { .date-bar .today-pill { color: #1a1400; } }
+      .date-nav { display: flex; align-items: center; gap: 6px; }
+      .date-nav button {
+        border: 1.5px solid var(--line); background: var(--surface-2); color: var(--ink);
+        border-radius: 999px; min-width: 36px; height: 36px; padding: 0 10px;
+        font-weight: 900; font-size: 14px; display: inline-flex; align-items: center; justify-content: center;
+      }
+      .date-nav button:hover { border-color: var(--green); }
+      .date-nav .today-btn { background: var(--green); border-color: var(--green); color: #fff; font-size: 13px; padding: 0 14px; }
+      @media (prefers-color-scheme: dark) { .date-nav .today-btn { color: #0d2415; } }
+      .date-input-wrap { display: flex; align-items: center; gap: 6px; }
+      .date-input-wrap input[type="date"] {
+        font-family: inherit; font-size: 13px; font-weight: 700; color: var(--ink);
+        background: var(--surface); border: 1.5px solid var(--line); border-radius: 999px; padding: 7px 10px; min-height: 36px;
+      }
+
+      /* ---------- カレンダー ---------- */
+      .calendar-card {
+        background: var(--surface); border: 1.5px solid var(--line);
+        border-radius: var(--radius); padding: 16px 16px 14px; box-shadow: 0 1px 4px rgba(28,60,35,.05);
+      }
+      .cal-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
+      .cal-head .cal-title { font-family: "Zen Maru Gothic", sans-serif; font-weight: 900; font-size: 18px; }
+      .cal-head .cal-title span { font-size: 13px; color: var(--ink-faint); font-family: "Zen Kaku Gothic New", sans-serif; font-weight: 700; margin-left: 6px; }
+      .cal-nav { display: flex; gap: 6px; }
+      .cal-nav button {
+        width: 36px; height: 36px; border-radius: 50%; border: 1.5px solid var(--line);
+        background: var(--surface); font-size: 18px; font-weight: 900; line-height: 1;
+        display: inline-flex; align-items: center; justify-content: center; color: var(--ink);
+      }
+      .cal-nav button:hover { border-color: var(--green); color: var(--green); }
+      .cal-week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin-bottom: 4px; }
+      .cal-week span { text-align: center; font-size: 11px; font-weight: 900; letter-spacing: .06em; color: var(--ink-faint); padding: 4px 0; }
+      .cal-week span:first-child { color: #c25a4a; }
+      .cal-week span:last-child { color: #4a7ac2; }
+      .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+      .cal-cell {
+        border: 1.5px solid transparent; background: transparent; border-radius: 12px;
+        min-height: 58px; padding: 6px 4px 5px; text-align: center; position: relative;
+        display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 1px;
+        color: var(--ink); -webkit-tap-highlight-color: transparent;
+      }
+      .cal-cell:hover { border-color: var(--line); background: var(--surface-2); }
+      .cal-cell.is-outside { visibility: hidden; pointer-events: none; }
+      .cal-cell .d-num { font-weight: 900; font-size: 15px; line-height: 1; font-variant-numeric: tabular-nums; }
+      .cal-cell .d-amt { font-size: 10px; font-weight: 900; line-height: 1.15; color: var(--green); font-variant-numeric: tabular-nums; word-break: keep-all; }
+      .cal-cell .d-count { font-size: 10px; color: var(--ink-faint); font-weight: 700; line-height: 1; }
+      .cal-cell.has-entry { background: var(--green-soft); }
+      .cal-cell.has-entry .d-amt { color: var(--green); }
+      .cal-cell.is-today { border-color: var(--gold); box-shadow: inset 0 0 0 1px var(--gold); }
+      .cal-cell.is-today .d-num::after { content: "・今日"; font-size: 9px; color: var(--gold-ink); display: block; font-weight: 900; margin-top: 1px; }
+      .cal-cell.is-selected { background: var(--green-deep); color: #fff; border-color: var(--green-deep); }
+      .cal-cell.is-selected .d-amt { color: #ffd97a; }
+      .cal-cell.is-selected .d-count { color: rgba(255,255,255,.85); }
+      .cal-cell.is-selected.is-today { box-shadow: inset 0 0 0 2px var(--gold); }
+      .cal-cell.is-selected.is-today .d-num::after { color: #ffd97a; }
+      .cal-cell.is-sun .d-num { color: #c25a4a; }
+      .cal-cell.is-sat .d-num { color: #4a7ac2; }
+      .cal-cell.is-selected.is-sun .d-num, .cal-cell.is-selected.is-sat .d-num { color: #fff; }
+      .cal-legend { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 12px; font-size: 11.5px; color: var(--ink-faint); font-weight: 700; }
+      .cal-legend i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; vertical-align: -1px; margin-right: 4px; }
+
+      .day-detail {
+        margin-top: 12px; background: var(--surface); border: 1.5px solid var(--line);
+        border-radius: var(--radius); padding: 16px 18px; box-shadow: 0 1px 4px rgba(28,60,35,.05);
+      }
+      .day-detail-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+      .day-detail-head .dd-date { font-family: "Zen Maru Gothic", sans-serif; font-weight: 900; font-size: 17px; }
+      .day-detail-head .dd-total { font-family: "Zen Maru Gothic", sans-serif; font-weight: 900; color: var(--green); font-size: 20px; font-variant-numeric: tabular-nums; }
+      .day-detail-head .dd-total small { font-size: 12px; color: var(--ink-faint); font-family: "Zen Kaku Gothic New", sans-serif; }
+      .day-detail .dd-empty { margin-top: 8px; font-size: 13.5px; color: var(--ink-faint); }
+      .day-detail .dd-list { margin-top: 6px; }
+      .day-detail .dd-row { display: flex; gap: 10px; align-items: baseline; padding: 8px 0; border-bottom: 1px dashed var(--line); font-size: 14px; }
+      .day-detail .dd-row:last-child { border-bottom: none; }
+      .day-detail .dd-row .dd-name { flex: 1; font-weight: 700; }
+      .day-detail .dd-row .dd-time { color: var(--ink-faint); font-size: 12.5px; white-space: nowrap; }
+      .day-detail .dd-row .dd-amt { font-weight: 900; color: var(--green); white-space: nowrap; }
+      .day-detail .dd-hint { margin-top: 10px; font-size: 12.5px; color: var(--ink-soft); background: var(--surface-2); border-radius: 10px; padding: 8px 10px; }
+
+      /* ---------- グラフ ---------- */
+      .chart-card {
+        background: var(--surface); border: 1.5px solid var(--line);
+        border-radius: var(--radius); padding: 18px; box-shadow: 0 1px 4px rgba(28,60,35,.05);
+      }
+      .chart-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-bottom: 6px; }
+      .chart-head .c-title { font-weight: 900; font-size: 14px; }
+      .chart-head .c-total { font-family: "Zen Maru Gothic", sans-serif; font-weight: 900; color: var(--green); font-size: 18px; font-variant-numeric: tabular-nums; }
+      .chart-svg { width: 100%; height: auto; display: block; }
+      .chart-note { font-size: 12px; color: var(--ink-faint); margin-top: 8px; line-height: 1.6; }
+      .chart-empty { text-align: center; color: var(--ink-faint); font-size: 13.5px; padding: 22px 0 14px; }
+
+      /* ---------- 自由記録 ---------- */
+      .custom-card {
+        background: var(--surface); border: 1.5px dashed var(--green); border-radius: var(--radius);
+        padding: 18px; box-shadow: 0 1px 4px rgba(28,60,35,.05);
+      }
+      .custom-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
+      @media (max-width: 560px) { .custom-grid { grid-template-columns: 1fr; } }
+      .custom-grid .field { margin-bottom: 0; }
+      .custom-preview {
+        margin-top: 14px; background: var(--green-soft); border-radius: 12px; padding: 12px 14px;
+        display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+      }
+      .custom-preview .p-text { font-size: 13.5px; font-weight: 700; color: var(--ink-soft); }
+      .custom-preview .p-amt { font-family: "Zen Maru Gothic", sans-serif; font-weight: 900; font-size: 24px; color: var(--green); font-variant-numeric: tabular-nums; white-space: nowrap; }
+      .custom-actions { margin-top: 14px; display: flex; gap: 10px; flex-wrap: wrap; }
+      .btn-record {
+        border: none; background: var(--green); color: #fff; border-radius: 999px;
+        padding: 11px 22px; font-weight: 900; font-size: 14.5px; min-height: 48px;
+      }
+      @media (prefers-color-scheme: dark) { .btn-record { color: #0d2415; } }
+      .btn-record:disabled { opacity: .5; }
+      .custom-note { margin-top: 10px; font-size: 12px; color: var(--ink-faint); line-height: 1.6; }
+
+      /* ---------- 1件削除 ---------- */
+      .row-del {
+        flex: none; border: 1.5px solid var(--line); background: var(--surface); color: var(--ink-faint);
+        border-radius: 999px; min-width: 34px; height: 34px; padding: 0 10px;
+        font-size: 12px; font-weight: 900; display: inline-flex; align-items: center; justify-content: center;
+      }
+      .row-del:hover { border-color: var(--danger); color: var(--danger); }
+      .hist-row, .day-detail .dd-row { align-items: center; }
+      .custom-badge { background: var(--gold-soft) !important; color: var(--gold-ink) !important; }
+
+      .footnote { margin-top: 30px; font-size: 12.5px; color: var(--ink-faint); line-height: 1.7; }
+      .footnote p { margin: 0 0 6px; }
+
+      /* ---------- 確認ダイアログ ---------- */
+      .dialog-backdrop {
+        position: fixed; inset: 0; background: rgba(10, 20, 12, .5);
+        display: none; align-items: center; justify-content: center; padding: 20px; z-index: 50;
+      }
+      .dialog-backdrop.open { display: flex; }
+      .dialog {
+        background: var(--surface); color: var(--ink); border-radius: 20px;
+        padding: 24px; max-width: 360px; width: 100%; box-shadow: var(--shadow);
+      }
+      .dialog h3 { font-family: "Zen Maru Gothic", sans-serif; margin: 0 0 8px; font-size: 18px; font-weight: 900; }
+      .dialog p { margin: 0 0 20px; font-size: 14px; color: var(--ink-soft); }
+      .dialog-btns { display: flex; gap: 10px; justify-content: flex-end; }
+      .btn-solid {
+        border: none; background: var(--danger); color: #fff; border-radius: 999px;
+        padding: 8px 20px; font-weight: 900; font-size: 14px; min-height: 2.5rem;
+      }
+
+      /* ---------- アカウント / ログイン ---------- */
+      .account-bar {
+        display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+        background: var(--surface); border: 1.5px solid var(--line);
+        border-radius: 999px; padding: 8px 8px 8px 16px; margin-bottom: 14px;
+        box-shadow: 0 1px 4px rgba(28,60,35,.05); font-size: 13px;
+      }
+      .account-bar .who { flex: 1; min-width: 160px; font-weight: 700; color: var(--ink-soft); overflow-wrap: anywhere; }
+      .account-bar .who strong { color: var(--ink); }
+      .sync-status { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; color: var(--ink-faint); white-space: nowrap; }
+      .sync-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--gold); flex: none; }
+      .sync-dot.ok { background: var(--green); }
+      .sync-dot.err { background: var(--danger); }
+      .btn-small {
+        border: 1.5px solid var(--line); background: var(--surface-2); color: var(--ink);
+        border-radius: 999px; padding: 6px 14px; font-weight: 700; font-size: 12.5px; min-height: 36px;
+      }
+      .btn-small:hover { border-color: var(--green); color: var(--green); }
+
+      .auth-wrap { max-width: 480px; margin: 0 auto; padding: 36px 16px 56px; }
+      .auth-card {
+        background: var(--surface); border: 1.5px solid var(--line); border-radius: 24px;
+        padding: 28px 24px 24px; box-shadow: var(--shadow);
+      }
+      .auth-card h1 { font-family: "Zen Maru Gothic", sans-serif; font-size: 24px; font-weight: 900; margin: 0 0 8px; line-height: 1.35; }
+      .auth-card .auth-lede { font-size: 14px; color: var(--ink-soft); margin: 0 0 20px; }
+      .field { margin-bottom: 14px; }
+      .field label { display: block; font-size: 13px; font-weight: 900; margin-bottom: 6px; }
+      .field input {
+        width: 100%; font-family: inherit; font-size: 16px; font-weight: 500; color: var(--ink);
+        background: var(--surface); border: 1.5px solid var(--line); border-radius: 12px;
+        padding: 12px 14px; min-height: 48px;
+      }
+      .field input:focus { outline: 3px solid var(--gold); outline-offset: 1px; border-color: var(--gold); }
+      .btn-primary {
+        width: 100%; border: none; background: var(--green); color: #fff; border-radius: 999px;
+        padding: 13px 20px; font-weight: 900; font-size: 16px; min-height: 52px; margin-top: 4px;
+      }
+      @media (prefers-color-scheme: dark) { .btn-primary { color: #0d2415; } }
+      .btn-primary:disabled { opacity: .55; cursor: default; }
+      .auth-toggle { margin-top: 16px; text-align: center; font-size: 13.5px; color: var(--ink-soft); }
+      .auth-toggle button { border: none; background: none; color: var(--green); font-weight: 900; font-size: 13.5px; text-decoration: underline; padding: 4px; }
+      .auth-msg { display: none; border-radius: 12px; padding: 10px 14px; font-size: 13.5px; font-weight: 700; margin-bottom: 14px; line-height: 1.55; }
+      .auth-msg.show { display: block; }
+      .auth-msg.err { background: #fbeae6; color: var(--danger); }
+      .auth-msg.ok { background: var(--green-soft); color: var(--green-deep); }
+      @media (prefers-color-scheme: dark) { .auth-msg.err { background: #3d211b; } }
+      .auth-note { margin-top: 18px; font-size: 12.5px; color: var(--ink-faint); line-height: 1.7; }
+      .error-banner {
+        display: none; background: #fbeae6; color: var(--danger); border-radius: 12px;
+        padding: 10px 14px; font-size: 13.5px; font-weight: 700; margin-bottom: 14px; line-height: 1.55;
+      }
+      @media (prefers-color-scheme: dark) { .error-banner { background: #3d211b; } }
+      .error-banner.show { display: block; }
+      .menu-btn:disabled { opacity: .55; cursor: default; }
+      .menu-btn:disabled:hover { border-color: var(--line); box-shadow: 0 1px 4px rgba(28,60,35,.05); }
+
+      /* ---------- TV ---------- */
+      html[data-hatch-target="tv"] .app { max-width: 1100px; padding-top: 48px; }
+      html[data-hatch-target="tv"] .menu-grid { grid-template-columns: repeat(3, 1fr); }
+      html[data-hatch-target="tv"] .total-num { font-size: 84px; }
+
+      /* ---------- ウィジェット ---------- */
+      .widget { display: none; }
+      html[data-hatch-view="widget"] .app { display: none; }
+      html[data-hatch-view="widget"] .auth-wrap { display: none; }
+      html[data-hatch-view="widget"] .widget {
+        display: flex; flex-direction: column; justify-content: center;
+        width: 100%; height: 100vh; height: 100dvh; padding: 14px 16px;
+        color: var(--ink); font-family: "Zen Kaku Gothic New", sans-serif;
+      }
+      .widget .w-label { font-size: 11px; font-weight: 700; letter-spacing: .1em; color: var(--ink-soft); }
+      .widget .w-total {
+        font-family: "Zen Maru Gothic", sans-serif; font-weight: 900;
+        font-size: 40px; line-height: 1.1; color: var(--green-deep); font-variant-numeric: tabular-nums;
+      }
+      .widget .w-total small { font-size: 16px; }
+      .widget .w-track { height: 10px; border-radius: 999px; background: var(--green-soft); overflow: hidden; margin-top: 8px; }
+      .widget .w-fill { height: 100%; background: var(--gold); border-radius: 999px; width: 0%; }
+      .widget .w-sub { font-size: 12px; color: var(--ink-soft); margin-top: 7px; font-weight: 700; }
+      .widget .w-menus { display: none; }
+      html[data-hatch-size="medium"] .widget .w-total,
+      html[data-hatch-size="large"] .widget .w-total { font-size: 52px; }
+      html[data-hatch-size="large"] .widget .w-menus {
+        display: grid; grid-template-columns: 1fr 1fr; gap: 6px 14px; margin-top: 14px;
+        font-size: 13px; font-weight: 700; color: var(--ink-soft);
+      }
+      html[data-hatch-size="large"] .widget .w-menus span b { color: var(--green); font-variant-numeric: tabular-nums; }
+      html[data-hatch-size="watch"] .widget, html[data-hatch-size="watch_round"] .widget {
+        align-items: center; text-align: center; padding: 10px;
+      }
+      html[data-hatch-size="watch"] .widget .w-total,
+      html[data-hatch-size="watch_round"] .widget .w-total { font-size: 30px; }
+      html[data-hatch-size="watch"] .widget .w-track,
+      html[data-hatch-size="watch_round"] .widget .w-track { width: 80%; }
+      html[data-hatch-size="watch_round"] .widget .w-sub { font-size: 11px; }
+
+      @media (prefers-reduced-motion: reduce) {
+        .progress-fill { transition: none; }
+        .fly-coin.go { animation-duration: .01s; }
+        .total-num.pulse { animation: none; }
+        .menu-btn { transition: none; }
+      }
+    </style>
+  </head>
+  <body>
+    <!-- ログイン画面（未ログイン時） -->
+    <main class="auth-wrap" id="authView">
+      <section class="auth-card">
+        <h1>節約貯金トラッカーにログイン</h1>
+        <p class="auth-lede">夫婦2人で同じ合計に記録するトラッカーです。それぞれ自分のメールアドレスでログインすると、記録は自動で合算されます。支出は出てきません、貯まる節約額だけが見えます。</p>
+        <div class="auth-msg" id="authMsg" role="alert"></div>
+        <form id="authForm" novalidate>
+          <div class="field">
+            <label for="authEmail">メールアドレス</label>
+            <input type="email" id="authEmail" autocomplete="email" inputmode="email" placeholder="you@example.com" required />
+          </div>
+          <div class="field">
+            <label for="authPassword">パスワード</label>
+            <input type="password" id="authPassword" autocomplete="current-password" placeholder="8文字以上" required />
+          </div>
+          <button class="btn-primary" id="authSubmit" type="submit">ログインする</button>
+        </form>
+        <div class="auth-toggle">
+          <span id="authToggleText">アカウントがまだの方は</span>
+          <button type="button" id="authToggleBtn">新規登録はこちら</button>
+        </div>
+        <p class="auth-note">新規登録すると確認メールが届く場合があります。メール内のリンクを開いてからログインしてください。このページのアドレスを知っている人は新規登録でき、登録すると記録が見えるようになります。アドレスは夫婦2人以外には共有しないでください。</p>
+      </section>
+    </main>
+
+    <main class="app" id="appMain" hidden>
+      <!-- アカウントバー -->
+      <div class="account-bar">
+        <span class="who">ログイン中：<strong id="accountEmail"></strong></span>
+        <span class="sync-status"><span class="sync-dot" id="syncDot"></span><span id="syncText">接続中…</span></span>
+        <button class="btn-small" id="refreshBtn" type="button">更新</button>
+        <button class="btn-small" id="logoutBtn" type="button">ログアウト</button>
+      </div>
+      <div class="error-banner" id="errorBanner" role="alert"></div>
+      <!-- 貯金ヘッダー -->
+      <section class="jar-card" id="jarCard" aria-live="polite">
+        <div class="label">今月の節約貯金</div>
+        <div class="total-row">
+          <span class="total-num" id="totalNum">0</span>
+          <span class="total-unit">円</span>
+        </div>
+        <div class="total-sub" id="totalSub">まだ記録なし。最初の一食から始めよう。</div>
+        <div class="jar-stats" aria-label="今日と今週のまとめ">
+          <div class="jar-stat"><div class="s-label">今日</div><div class="s-value" id="statToday">+0<small> 円</small></div></div>
+          <div class="jar-stat"><div class="s-label">今週（月曜〜）</div><div class="s-value" id="statWeek">+0<small> 円</small></div></div>
+          <div class="jar-stat"><div class="s-label">記録した日</div><div class="s-value" id="statDays">0<small> 日</small></div></div>
+          <div class="jar-stat"><div class="s-label">連続記録</div><div class="s-value" id="statStreak">0<small> 日</small></div></div>
+        </div>
+        <div class="progress-wrap">
+          <div class="progress-meta">
+            <span>月目標 35,000円</span>
+            <span class="pct" id="pctLabel">0%</span>
+          </div>
+          <div class="progress-track" role="progressbar" aria-label="月目標までの進み具合" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="progressBar">
+            <div class="progress-fill" id="progressFill"></div>
+            <div class="progress-ticks" aria-hidden="true"><i style="left:25%"></i><i style="left:50%"></i><i style="left:75%"></i></div>
+          </div>
+          <div class="milestone-note" id="milestoneNote">まずは目標の25%（8,750円）が最初の目安です。</div>
+        </div>
+        <div class="goal-banner" id="goalBanner">🎉 月目標 35,000円 達成！この調子！</div>
+        <p class="session-note">記録はクラウドに保存され、ログインした2人の分が自動で合算されます。相手が記録すると、この合計にも反映されます。</p>
+      </section>
+
+      <!-- 日付バー：記録する日を選ぶ -->
+      <section class="date-bar" aria-label="記録する日付">
+        <div class="date-main">
+          <span class="cal-ico" aria-hidden="true">📅</span>
+          <div class="date-label">
+            <span id="selectedDateLabel">12月3日（木）</span>
+            <small id="selectedDateSub">この日に記録します</small>
+          </div>
+          <span class="today-pill" id="todayPill">今日</span>
+        </div>
+        <div class="date-nav">
+          <button type="button" id="prevDayBtn" aria-label="前日へ">‹</button>
+          <button type="button" id="nextDayBtn" aria-label="翌日へ">›</button>
+          <button type="button" class="today-btn" id="goTodayBtn">今日</button>
+        </div>
+        <div class="date-input-wrap">
+          <input type="date" id="datePicker" aria-label="日付を選ぶ" />
+        </div>
+      </section>
+
+      <!-- メニュー -->
+      <div class="sec-head">
+        <h2>食べたら、ポンッと記録</h2>
+        <span class="hint" id="menuPersonsHint">いまは2人分で記録します</span>
+      </div>
+      <p class="sec-lede">いつもの平均（1人1食 約1,083円）より安く済んだ分が、そのまま貯金になります。支出は出てきません、増える数字だけ。1人で食べたときは、下で「1人分」に切り替えてから記録してください。<span id="menuDateHint">下のボタンは <strong>今日</strong> の記録として入ります。</span></p>
+      <div class="persons-bar" aria-label="記録する人数">
+        <span class="persons-label">記録する人数</span>
+        <div class="persons-toggle" role="group" aria-label="1人分と2人分の切り替え">
+          <button type="button" id="persons2Btn" class="is-active" aria-pressed="true">2人分</button>
+          <button type="button" id="persons1Btn" aria-pressed="false">1人分</button>
+        </div>
+        <span class="persons-note" id="personsNote">2人で食べたときはこちら。金額は2人分で入ります。</span>
+      </div>
+      <section class="menu-grid" id="menuGrid" aria-label="節約メニュー"></section>
+
+      <!-- 自由記録・メニュー追加 -->
+      <div class="sec-head">
+        <h2>自由に記録する</h2>
+        <span class="hint">いつものメニュー以外も</span>
+      </div>
+      <p class="sec-lede">名前と1人分の実費を入れると、節約額が自動で計算されます。計算する人数は、上のメニューで選んだ「記録する人数」（1人分／2人分）に合わせます。一度記録した名前は、次回から上のメニューボタンとして残ります。</p>
+      <section class="custom-card" aria-label="自由に記録する">
+        <form id="customForm" novalidate>
+          <div class="custom-grid">
+            <div class="field">
+              <label for="customName">メニュー名</label>
+              <input type="text" id="customName" placeholder="例：親子丼、冷凍うどん" maxlength="40" autocomplete="off" />
+            </div>
+            <div class="field">
+              <label for="customCost">1人分の実費（円）</label>
+              <input type="number" id="customCost" placeholder="例：450" min="0" max="10000" inputmode="numeric" />
+            </div>
+            <div class="field">
+              <label for="customAmount" id="customAmountLabel">節約額・2人分（円）</label>
+              <input type="number" id="customAmount" placeholder="自動計算" min="1" max="10000" inputmode="numeric" />
+            </div>
+          </div>
+          <div class="custom-preview">
+            <span class="p-text" id="customPreviewText">いつもの平均 1人 1,083円 との差額 × 2人分で計算します</span>
+            <span class="p-amt" id="customPreviewAmt">+0円</span>
+          </div>
+          <div class="custom-actions">
+            <button type="submit" class="btn-record" id="customSubmit">この内容で記録する</button>
+            <button type="button" class="btn-ghost" id="customClear">入力を消す</button>
+          </div>
+          <p class="custom-note">節約額は直接書き換えることもできます。実費が1,083円以上のメニューは節約にならないため記録できません。1人分で記録したいときは、上のメニューで「1人分」に切り替えてから記録してください。記録先の日付は、上の日付バーで選んでいる日です。</p>
+        </form>
+      </section>
+
+      <!-- 積み上がりグラフ -->
+      <div class="sec-head">
+        <h2>積み上がりのグラフ</h2>
+        <span class="hint">直近14日間</span>
+      </div>
+      <p class="sec-lede">日ごとの貯まり方と、累計の伸びを並べて見られます。記録した日が続いているかも一目で分かります。</p>
+      <section class="chart-card" aria-label="直近14日間の積み上がりグラフ">
+        <div class="chart-head">
+          <span class="c-title">日ごとの節約額（棒）と累計（線）</span>
+          <span class="c-total" id="chartTotal">直近14日 +0円</span>
+        </div>
+        <div id="chartBody"></div>
+        <p class="chart-note">棒が1日の節約額、折れ線がその日までの今月の累計です。数字は1人分・2人分を合わせた2人の合算です。</p>
+      </section>
+
+      <!-- カレンダー -->
+      <div class="sec-head">
+        <h2>カレンダー</h2>
+        <span class="hint">日付をタップして、その日の記録を見る・追加する</span>
+      </div>
+      <p class="sec-lede">貯まった日は色がついて金額が見えます。今日が初期選択です。過去の日を選び直して、あとから記録することもできます。</p>
+      <section class="calendar-card" aria-label="月間カレンダー">
+        <div class="cal-head">
+          <div class="cal-title"><span id="calTitle">2026年12月</span><span id="calMonthTotal"></span></div>
+          <div class="cal-nav">
+            <button type="button" id="prevMonthBtn" aria-label="前の月">‹</button>
+            <button type="button" id="nextMonthBtn" aria-label="次の月">›</button>
+          </div>
+        </div>
+        <div class="cal-week" aria-hidden="true"><span>日</span><span>月</span><span>火</span><span>水</span><span>木</span><span>金</span><span>土</span></div>
+        <div class="cal-grid" id="calGrid"></div>
+        <div class="cal-legend">
+          <span><i style="background: var(--green-soft); border:1px solid var(--line)"></i>記録あり</span>
+          <span><i style="background: var(--green-deep)"></i>選択中</span>
+          <span><i style="background: transparent; border:2px solid var(--gold)"></i>今日</span>
+        </div>
+      </section>
+
+      <section class="day-detail" id="dayDetail" aria-label="選択した日の詳細">
+        <div class="day-detail-head">
+          <span class="dd-date" id="ddDate">12月3日（木）の記録</span>
+          <span class="dd-total" id="ddTotal">+0円 <small>この日</small></span>
+        </div>
+        <div id="ddBody"></div>
+        <div class="dd-hint" id="ddHint">この日付で記録するには、上のメニューボタンを押してください。</div>
+      </section>
+
+      <!-- 1回あたりの貯金額 -->
+      <div class="sec-head">
+        <h2>1回あたりの貯金額</h2>
+        <span class="hint">1回あたり</span>
+      </div>
+      <p class="sec-lede">どのメニューを何回食べてもOKです。2人で食べれば2人分、1人で食べれば1人分の金額がそのまま貯まります。</p>
+      <section class="plan-card" id="planCard" aria-label="1回あたりの貯金額の一覧"></section>
+
+      <!-- 履歴 -->
+      <div class="sec-head">
+        <h2>貯まった記録</h2>
+        <span class="hint" id="histCount"></span>
+      </div>
+      <section class="history-card" id="historyCard" aria-label="記録の履歴"></section>
+      <div class="hist-actions">
+        <button class="btn-ghost" id="undoBtn" type="button" disabled>↩ 最後の1件を取り消す</button>
+        <button class="btn-ghost btn-danger" id="resetBtn" type="button" disabled>合計をリセット</button>
+      </div>
+
+      <div class="footnote">
+        <p>節約額は「いつもの平均 1人1食 約1,083円（純食費 月13万円ペース）」と各メニューの実費との差額 × 人数分です。2人分が基本で、1人で食べたときは「1人分」に切り替えると半分の金額で記録されます。鍋は1回作るのに1,200円（2人分・1人600円）かかる想定で、〆を翌日の昼に回す前提で、夜の鍋（+966円）＋翌昼の〆（+2,006円）を1セットとして数えています（1人分はその半分です）。</p>
+        <p>記録はSupabase（無料プラン）に保存され、ログインした2人の分が同じ合計に合算されます。端末を変えても、同じアカウントでログインすれば続きが見えます。アカウントのない人には記録は見えません。なお、無料プランは長期間アクセスがないとプロジェクトが一時停止することがあります。その場合はSupabaseの画面で再開できます。</p>
+      </div>
+    </main>
+
+    <!-- ウィジェット -->
+    <section class="widget" aria-label="節約貯金のウィジェット">
+      <div class="w-label">今月の節約貯金</div>
+      <div class="w-total"><span id="wTotal">0</span><small> 円</small></div>
+      <div class="w-track"><div class="w-fill" id="wFill"></div></div>
+      <div class="w-sub" id="wSub">目標 35,000円まで あと35,000円</div>
+      <div class="w-menus">
+        <span>納豆ご飯＋味噌汁 <b>+1,786</b></span>
+        <span>鍋＋〆 <b>+2,972</b></span>
+        <span>豚こま焼きそば <b>+1,706</b></span>
+        <span>自炊パスタ <b>+1,366</b></span>
+        <span>冷凍パスタ <b>+1,526</b></span>
+        <span>冷凍タンタンメン <b>+1,524</b></span>
+        <span>無印カレー <b>+1,366</b></span>
+        <span>割引弁当 <b>+1,166</b></span>
+      </div>
+    </section>
+
+    <!-- リセット確認 -->
+    <div class="dialog-backdrop" id="resetDialog" role="dialog" aria-modal="true" aria-labelledby="resetDialogTitle">
+      <div class="dialog">
+        <h3 id="resetDialogTitle">合計をリセットしますか？</h3>
+        <p>2人で共有している節約貯金の記録がすべて消えます。相手の分も含めて消え、元に戻せません。</p>
+        <div class="dialog-btns">
+          <button class="btn-ghost" id="resetCancel" type="button">やめる</button>
+          <button class="btn-solid" id="resetOk" type="button">リセットする</button>
+        </div>
+      </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script>
+      (function () {
+        "use strict";
+
+        var GOAL = 35000;
+        var BASE_PER_PERSON = 1083;
+        var selectedPersons = 2; // 2 = 2人分（従来通り） / 1 = 1人分
+        function amountForPersons(menu, persons) {
+          if (!menu) return 0;
+          if (persons === 1) return Math.round(menu.amount / 2);
+          return menu.amount;
+        }
+        function personsSuffix(persons) { return persons === 1 ? "（1人分）" : ""; }
+        function parsePersonsFromName(rawName) {
+          var name = String(rawName || "");
+          if (/（1人分）\s*$/.test(name)) return { name: name.replace(/（1人分）\s*$/, ""), persons: 1 };
+          if (/\(1人分\)\s*$/.test(name)) return { name: name.replace(/\(1人分\)\s*$/, ""), persons: 1 };
+          if (/（2人分）\s*$/.test(name)) return { name: name.replace(/（2人分）\s*$/, ""), persons: 2 };
+          return { name: name, persons: 2 };
+        }
+
+        var MENUS = [
+          { id: "natto",   name: "納豆ご飯＋味噌汁",   desc: "最強のコスパ。ご飯＋納豆＋インスタント味噌汁", amount: 1786 },
+          { id: "nabe",    name: "鍋 ＋ 〆を翌昼に",   desc: "1回1,200円（2人分）想定。夜の鍋と、翌昼の〆うどん・雑炊で1セット", amount: 2972 },
+          { id: "yakisoba",name: "豚こま焼きそば",     desc: "豚こま200g入り、2人分を一気に",       amount: 1706 },
+          { id: "pasta",   name: "自炊パスタ",         desc: "その日の具材で作る自炊パスタ（1人 約400円）", amount: 1366 },
+          { id: "reito-pasta", name: "冷凍パスタ",     desc: "コンビニの冷凍パスタ（1人 約320円）", amount: 1526 },
+          { id: "tantan",  name: "冷凍タンタンメン",   desc: "ファミマ／セブンの冷凍麺",      amount: 1524 },
+          { id: "muji",    name: "無印カレー",         desc: "無印のレトルトカレー＋ご飯（1人 約400円）", amount: 1366 },
+          { id: "bento",   name: "スーパーの割引弁当", desc: "調理ゼロ。疲れた日の保険に",           amount: 1166 }
+        ];
+
+        /* ---------- Supabase 接続 ---------- */
+        var SUPABASE_URL = "https://awcqzblhsbuhlcucjbzi.supabase.co";
+        var SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImF3Y3F6Ymxoc2J1aGxjdWNqYnppIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYyOTE3MTMsImV4cCI6MjExMTg2NzcxM30.rUuWzB4Mjcv4OkfumtuBMB2yO1AiYQc9wHrDxHlewnw";
+        var TABLE = "savings_entries";
+        var sb = null;
+        try {
+          if (window.supabase && window.supabase.createClient) {
+            sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+          }
+        } catch (err) { sb = null; }
+
+        var currentUser = null;
+        var busy = false; // 通信中は二重記録を防ぐ
+
+        var BUILTIN_IDS = {};
+        MENUS.forEach(function (m) { BUILTIN_IDS[m.id] = true; });
+        var menuByName = {};
+        var menuById = {};
+        function rebuildMenuIndex() {
+          menuByName = {}; menuById = {};
+          MENUS.forEach(function (m) { menuByName[m.name] = m; menuById[m.id] = m; });
+          // 旧名称「納豆ご飯」で保存された過去の記録も、味噌汁付きの現メニューとして扱う
+          if (menuById["natto"]) menuByName["納豆ご飯"] = menuById["natto"];
+          // 旧名称「パスタ」で保存された過去の記録も、自炊パスタとして扱う
+          if (menuById["pasta"]) menuByName["パスタ"] = menuById["pasta"];
+        }
+        rebuildMenuIndex();
+        function slugForCustom(name) {
+          var h = 0;
+          for (var i = 0; i < name.length; i++) h = ((h << 5) - h + name.charCodeAt(i)) | 0;
+          return "custom-" + Math.abs(h).toString(36);
+        }
+        function ensureCustomMenusFromEntries() {
+          var changed = false;
+          entries.forEach(function (e) {
+            var name = (e.menuName || "").trim();
+            if (!name) return;
+            if (!menuByName[name]) {
+              var id = slugForCustom(name);
+              if (!menuById[id]) {
+                // 1人分の記録しかないカスタムメニューは、2人分に換算した金額を基準にする
+                var baseAmount = e.persons === 1 ? e.amount * 2 : e.amount;
+                MENUS.push({ id: id, name: name, desc: "自由記録で追加したメニュー", amount: baseAmount, custom: true });
+                changed = true;
+              }
+            }
+          });
+          if (changed) { rebuildMenuIndex(); buildMenuGrid(); if (typeof buildPlanList === "function") buildPlanList(); }
+          entries.forEach(function (e) {
+            if (!e.menuId && e.menuName && menuByName[e.menuName]) e.menuId = menuByName[e.menuName].id;
+          });
+        }
+
+        function escapeHtml(s) {
+          return String(s == null ? "" : s)
+            .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+        }
+
+        function rowToEntry(row) {
+          var parsed = parsePersonsFromName(row.menu || "");
+          var amt = typeof row.amount === "number" ? row.amount : parseInt(row.amount, 10) || 0;
+          var m = menuByName[parsed.name] || null;
+          // サフィックスがない過去の記録でも、金額が基準の半分なら1人分として扱う
+          var persons = parsed.persons;
+          if (persons === 2 && m && amt > 0 && amt * 2 === m.amount) persons = 1;
+          var rawDate = typeof row.entry_date === "string" ? row.entry_date.slice(0, 10) : "";
+          if (!/^\d{4}-\d{2}-\d{2}$/.test(rawDate)) rawDate = "";
+          var d = row.created_at ? new Date(row.created_at) : null;
+          var timeStr = "";
+          if (d && !isNaN(d.getTime())) {
+            timeStr = String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+          }
+          return {
+            id: row.id,
+            menuId: m ? m.id : "",
+            menuName: parsed.name || (m ? m.name : ""),
+            amount: amt,
+            persons: persons,
+            time: timeStr,
+            dateKey: rawDate,
+            createdBy: row.created_by || ""
+          };
+        }
+
+        var entries = []; // Supabase savings_entries を読み込んで保持
+        var displayedTotal = 0;
+        var animFrame = null;
+
+        var yen = function (n) { return n.toLocaleString("ja-JP"); };
+
+        /* ---------- 日付ユーティリティ ---------- */
+        var WEEK = ["日", "月", "火", "水", "木", "金", "土"];
+        function pad2(n) { return String(n).padStart(2, "0"); }
+        function dateKeyOf(d) { return d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate()); }
+        function parseKey(key) {
+          var p = key.split("-");
+          return new Date(parseInt(p[0], 10), parseInt(p[1], 10) - 1, parseInt(p[2], 10));
+        }
+        function labelOf(key) {
+          var d = parseKey(key);
+          return (d.getMonth() + 1) + "月" + d.getDate() + "日（" + WEEK[d.getDay()] + "）";
+        }
+        function shortLabelOf(key) {
+          var d = parseKey(key);
+          return (d.getMonth() + 1) + "/" + d.getDate();
+        }
+        var todayDate = new Date();
+        todayDate.setHours(0, 0, 0, 0);
+        var todayKey = dateKeyOf(todayDate);
+        var selectedDateKey = todayKey;
+        var viewYear = todayDate.getFullYear();
+        var viewMonth = todayDate.getMonth(); // 0-indexed
+
+        /* ---------- メニューボタン生成 ---------- */
+        var grid = document.getElementById("menuGrid");
+        function buildMenuGrid() {
+          grid.innerHTML = "";
+          MENUS.forEach(function (m) {
+            var dispAmt = amountForPersons(m, selectedPersons);
+            var btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "menu-btn";
+            btn.setAttribute("data-menu", m.id);
+            btn.setAttribute("aria-label", m.name + "を" + selectedPersons + "人分で記録、1回でプラス" + yen(dispAmt) + "円");
+            btn.innerHTML =
+              '<span class="menu-top">' +
+                '<span><span class="menu-name">' + escapeHtml(m.name) + '</span>' +
+                '<span class="menu-desc" style="display:block">' + escapeHtml(m.desc) + '</span></span>' +
+                '<span class="count-badge' + (m.custom ? " custom-badge" : "") + '" data-count>0回</span>' +
+              '</span>' +
+              '<span class="menu-amount"><span class="per-label">1回・' + selectedPersons + '人分で</span><span class="plus">+</span><span class="num">' + yen(dispAmt) + '</span><span class="yen">円 貯金</span></span>' +
+              '<span class="menu-plan"><span class="plan-text" data-plantext></span></span>';
+            btn.addEventListener("click", function () { addEntry(m, selectedPersons); });
+            if (busy) btn.disabled = true;
+            grid.appendChild(btn);
+          });
+        }
+        buildMenuGrid();
+
+        /* ---------- 1回あたりの貯金額リスト ---------- */
+        function buildPlanList() {
+          var planCard = document.getElementById("planCard");
+          if (!planCard) return;
+          var planHtml = "";
+          MENUS.slice().sort(function (a, b) { return b.amount - a.amount; }).forEach(function (m) {
+            planHtml +=
+              '<div class="plan-row">' +
+                '<span class="p-name">' + escapeHtml(m.name) + '</span>' +
+                '<span class="p-times">1回あたり</span>' +
+                '<span class="p-amts"><span class="p-amt">+' + yen(m.amount) + '円 <span style="font-size:11px; font-weight:700;">（2人分）</span></span>' +
+                '<span class="p-amt-sub">+' + yen(amountForPersons(m, 1)) + '円（1人分）</span></span>' +
+              '</div>';
+          });
+          planCard.innerHTML = planHtml;
+        }
+        buildPlanList();
+
+        /* ---------- 描画 ---------- */
+        var totalNum = document.getElementById("totalNum");
+        var totalSub = document.getElementById("totalSub");
+        var pctLabel = document.getElementById("pctLabel");
+        var progressFill = document.getElementById("progressFill");
+        var progressBar = document.getElementById("progressBar");
+        var goalBanner = document.getElementById("goalBanner");
+        var historyCard = document.getElementById("historyCard");
+        var histCount = document.getElementById("histCount");
+        var undoBtn = document.getElementById("undoBtn");
+        var resetBtn = document.getElementById("resetBtn");
+        var jarCard = document.getElementById("jarCard");
+
+        function currentTotal() {
+          return entries.reduce(function (s, e) { return s + e.amount; }, 0);
+        }
+        function countOf(id) {
+          return entries.filter(function (e) { return e.menuId === id; }).length;
+        }
+        function totalsByDate() {
+          var map = {};
+          entries.forEach(function (e) {
+            if (!map[e.dateKey]) map[e.dateKey] = { total: 0, count: 0, items: [] };
+            map[e.dateKey].total += e.amount;
+            map[e.dateKey].count += 1;
+            map[e.dateKey].items.push(e);
+          });
+          return map;
+        }
+        function entriesForDate(key) {
+          return entries.filter(function (e) { return e.dateKey === key; });
+        }
+
+        /* ---------- カレンダー描画 ---------- */
+        var calGrid = document.getElementById("calGrid");
+        var calTitle = document.getElementById("calTitle");
+        var calMonthTotal = document.getElementById("calMonthTotal");
+        var selectedDateLabel = document.getElementById("selectedDateLabel");
+        var selectedDateSub = document.getElementById("selectedDateSub");
+        var todayPill = document.getElementById("todayPill");
+        var menuDateHint = document.getElementById("menuDateHint");
+        var datePicker = document.getElementById("datePicker");
+        var ddDate = document.getElementById("ddDate");
+        var ddTotal = document.getElementById("ddTotal");
+        var ddBody = document.getElementById("ddBody");
+        var ddHint = document.getElementById("ddHint");
+
+        function renderDateBar() {
+          var isToday = selectedDateKey === todayKey;
+          selectedDateLabel.textContent = labelOf(selectedDateKey);
+          selectedDateSub.textContent = isToday ? "この日に記録します ・ 今日" : "この日に記録します";
+          todayPill.style.display = isToday ? "inline-flex" : "none";
+          datePicker.value = selectedDateKey;
+          if (isToday) {
+            menuDateHint.innerHTML = "下のボタンは <strong>今日（" + labelOf(selectedDateKey) + "）</strong> の記録として入ります。";
+            ddHint.textContent = "今日の記録です。上のメニューボタンを押すと、この日に追加されます。";
+          } else {
+            menuDateHint.innerHTML = "下のボタンは <strong>" + labelOf(selectedDateKey) + "</strong> の記録として入ります。今日に戻すには「今日」ボタンを押してください。";
+            ddHint.textContent = labelOf(selectedDateKey) + " で記録するには、上のメニューボタンを押してください。";
+          }
+        }
+
+        function renderCalendar() {
+          calTitle.textContent = viewYear + "年" + (viewMonth + 1) + "月";
+          var map = totalsByDate();
+          // この表示月の合計
+          var monthPrefix = viewYear + "-" + pad2(viewMonth + 1) + "-";
+          var monthTotal = 0;
+          Object.keys(map).forEach(function (k) { if (k.indexOf(monthPrefix) === 0) monthTotal += map[k].total; });
+          calMonthTotal.textContent = monthTotal ? "・ この月 +" + yen(monthTotal) + "円" : "";
+
+          var first = new Date(viewYear, viewMonth, 1);
+          var startDow = first.getDay();
+          var lastDay = new Date(viewYear, viewMonth + 1, 0).getDate();
+          var html = "";
+          for (var i = 0; i < startDow; i++) {
+            html += '<span class="cal-cell is-outside" aria-hidden="true"></span>';
+          }
+          for (var d = 1; d <= lastDay; d++) {
+            var dt = new Date(viewYear, viewMonth, d);
+            var key = dateKeyOf(dt);
+            var info = map[key];
+            var has = !!info;
+            var dow = dt.getDay();
+            var cls = "cal-cell";
+            if (has) cls += " has-entry";
+            if (key === todayKey) cls += " is-today";
+            if (key === selectedDateKey) cls += " is-selected";
+            if (dow === 0) cls += " is-sun";
+            if (dow === 6) cls += " is-sat";
+            html += '<button type="button" class="' + cls + '" data-date="' + key + '" aria-label="' + labelOf(key) + (has ? "、" + yen(info.total) + "円、" + info.count + "件" : "、記録なし") + (key === todayKey ? "、今日" : "") + '">' +
+              '<span class="d-num">' + d + '</span>' +
+              (has ? '<span class="d-amt">+' + yen(info.total) + '</span><span class="d-count">' + info.count + '件</span>' : '<span class="d-amt" style="opacity:.35">—</span>') +
+              '</button>';
+          }
+          calGrid.innerHTML = html;
+          calGrid.querySelectorAll("[data-date]").forEach(function (btn) {
+            btn.addEventListener("click", function () {
+              selectDate(btn.getAttribute("data-date"), false);
+            });
+          });
+        }
+
+        function renderDayDetail() {
+          var list = entriesForDate(selectedDateKey);
+          var totalDay = list.reduce(function (s, e) { return s + e.amount; }, 0);
+          var isToday = selectedDateKey === todayKey;
+          ddDate.textContent = labelOf(selectedDateKey) + (isToday ? " ・ 今日" : "") + "の記録";
+          ddTotal.innerHTML = "+" + yen(totalDay) + "円 <small>" + (list.length ? list.length + "件" : "この日") + "</small>";
+          if (!list.length) {
+            ddBody.innerHTML = '<div class="dd-empty">この日はまだ記録がありません。上のメニューから追加できます。</div>';
+          } else {
+            ddBody.innerHTML = '<div class="dd-list">' + list.slice().reverse().map(function (e) {
+              var m = MENUS.filter(function (x) { return x.id === e.menuId; })[0];
+              var who = (currentUser && e.createdBy && e.createdBy !== currentUser.id) ? " · パートナー" : "";
+              var pBadge = e.persons === 1 ? '<span class="persons-badge is-solo">1人分</span>' : '<span class="persons-badge">2人分</span>';
+              return '<div class="dd-row"><span class="dd-name">' + (m ? escapeHtml(m.name) : escapeHtml(e.menuName || "")) + '</span>' + pBadge + '<span class="dd-time">' + e.time + who + '</span><span class="dd-amt">+' + yen(e.amount) + '円</span><button type="button" class="row-del" data-del="' + escapeHtml(String(e.id)) + '" aria-label="' + escapeHtml(e.menuName || "") + 'の記録を削除">削除</button></div>';
+            }).join("") + '</div>';
+            ddBody.querySelectorAll("[data-del]").forEach(function (b) {
+              b.addEventListener("click", function () { deleteEntryById(b.getAttribute("data-del")); });
+            });
+          }
+        }
+
+        function selectDate(key, keepView) {
+          selectedDateKey = key;
+          var d = parseKey(key);
+          if (!keepView) {
+            viewYear = d.getFullYear();
+            viewMonth = d.getMonth();
+          } else {
+            // 日送りなどで月を跨いだら表示月も追随
+            if (d.getFullYear() !== viewYear || d.getMonth() !== viewMonth) {
+              viewYear = d.getFullYear();
+              viewMonth = d.getMonth();
+            }
+          }
+          render(false);
+        }
+
+        /* ---------- 統計・グラフ・演出 ---------- */
+        function computeStats() {
+          var map = totalsByDate();
+          var todayTotal = map[todayKey] ? map[todayKey].total : 0;
+          var monday = new Date(todayDate);
+          var dow = (monday.getDay() + 6) % 7;
+          monday.setDate(monday.getDate() - dow);
+          var weekTotal = 0;
+          Object.keys(map).forEach(function (k) {
+            var d = parseKey(k);
+            if (d >= monday && d <= todayDate) weekTotal += map[k].total;
+          });
+          var monthPrefix = todayKey.slice(0, 7) + "-";
+          var daysCount = Object.keys(map).filter(function (k) { return k.indexOf(monthPrefix) === 0; }).length;
+          var streak = 0;
+          var cursor = new Date(todayDate);
+          if (!map[dateKeyOf(cursor)]) cursor.setDate(cursor.getDate() - 1);
+          while (map[dateKeyOf(cursor)]) { streak++; cursor.setDate(cursor.getDate() - 1); }
+          return { todayTotal: todayTotal, weekTotal: weekTotal, daysCount: daysCount, streak: streak };
+        }
+        function renderChart() {
+          var body = document.getElementById("chartBody");
+          var totalEl = document.getElementById("chartTotal");
+          if (!body) return;
+          var days = [];
+          for (var i = 13; i >= 0; i--) {
+            var d = new Date(todayDate); d.setDate(d.getDate() - i);
+            days.push(dateKeyOf(d));
+          }
+          var map = totalsByDate();
+          var monthPrefix = todayKey.slice(0, 7) + "-";
+          var sortedKeys = Object.keys(map).filter(function (k) { return k.indexOf(monthPrefix) === 0; }).sort();
+          var cumByKey = {}; var run = 0;
+          sortedKeys.forEach(function (k) { run += map[k].total; cumByKey[k] = run; });
+          var vals = days.map(function (k) { return map[k] ? map[k].total : 0; });
+          var periodTotal = vals.reduce(function (s, v) { return s + v; }, 0);
+          totalEl.textContent = "直近14日 +" + yen(periodTotal) + "円";
+          if (!entries.length) {
+            body.innerHTML = '<div class="chart-empty">まだ記録がありません。最初の記録からグラフが伸びていきます。</div>';
+            return;
+          }
+          var W = 640, H = 190, padL = 8, padR = 8, top = 26, bottom = 28;
+          var chartH = H - top - bottom;
+          var maxDaily = Math.max.apply(null, vals.concat([1000]));
+          var maxCum = Math.max(GOAL, run, 1000);
+          var stepX = (W - padL - padR) / days.length;
+          var barW = Math.min(26, stepX * 0.52);
+          var svg = '<svg class="chart-svg" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="直近14日間の日ごと節約額と累計のグラフ">';
+          // 目標ライン（累計スケール）
+          var goalY = top + chartH - (GOAL / maxCum) * chartH;
+          svg += '<line x1="' + padL + '" y1="' + goalY.toFixed(1) + '" x2="' + (W - padR) + '" y2="' + goalY.toFixed(1) + '" stroke="#d9930d" stroke-width="1.5" stroke-dasharray="5 4"/>';
+          svg += '<text x="' + (W - padR) + '" y="' + (goalY - 5).toFixed(1) + '" text-anchor="end" font-size="10" font-weight="700" fill="#8a5c00">目標 35,000円</text>';
+          var points = [];
+          days.forEach(function (k, idx) {
+            var cx = padL + stepX * idx + stepX / 2;
+            var v = vals[idx];
+            var bh = v ? Math.max(4, (v / maxDaily) * chartH * 0.62) : 0;
+            var by = top + chartH - bh;
+            var isToday = k === todayKey;
+            svg += '<rect x="' + (cx - barW / 2).toFixed(1) + '" y="' + by.toFixed(1) + '" width="' + barW + '" height="' + bh.toFixed(1) + '" rx="4" fill="' + (isToday ? "#d9930d" : "#1e7a46") + '" opacity="' + (v ? "1" : "0.18") + '"><title>' + labelOf(k) + " +" + yen(v) + '円</title></rect>';
+            if (v) svg += '<text x="' + cx.toFixed(1) + '" y="' + (by - 4).toFixed(1) + '" text-anchor="middle" font-size="9" font-weight="700" fill="#1e7a46">' + yen(v) + '</text>';
+            var dd = parseKey(k);
+            svg += '<text x="' + cx.toFixed(1) + '" y="' + (H - 8) + '" text-anchor="middle" font-size="10" font-weight="' + (isToday ? "900" : "500") + '" fill="' + (isToday ? "#8a5c00" : "#7d8a7e") + '">' + (dd.getMonth() + 1) + "/" + dd.getDate() + '</text>';
+            var cum = cumByKey[k];
+            if (cum == null) {
+              // その日以前の累計を引き継ぐ
+              var prev = 0; sortedKeys.forEach(function (sk) { if (sk <= k) prev = cumByKey[sk]; });
+              cum = prev;
+            }
+            var cy = top + chartH - (cum / maxCum) * chartH;
+            points.push(cx.toFixed(1) + "," + cy.toFixed(1));
+          });
+          svg += '<polyline points="' + points.join(" ") + '" fill="none" stroke="#14532d" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>';
+          days.forEach(function (k, idx) {
+            var p = points[idx].split(",");
+            svg += '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="3.2" fill="#fff" stroke="#14532d" stroke-width="2"/>';
+          });
+          svg += "</svg>";
+          body.innerHTML = svg;
+        }
+        function burstConfetti() {
+          if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+          var colors = ["#f5b82e", "#1e7a46", "#ffd97a", "#4cc07a", "#ffffff"];
+          for (var i = 0; i < 22; i++) {
+            var piece = document.createElement("span");
+            piece.className = "confetti-piece";
+            piece.style.background = colors[i % colors.length];
+            piece.style.left = (8 + Math.random() * 84) + "%";
+            piece.style.top = "18px";
+            piece.style.animationDelay = (Math.random() * 0.25) + "s";
+            jarCard.appendChild(piece);
+            (function (el) {
+              requestAnimationFrame(function () { el.classList.add("go"); });
+              setTimeout(function () { el.remove(); }, 1600);
+            })(piece);
+          }
+        }
+        var prevTotalForGoal = 0;
+        function deleteEntryById(id) {
+          if (!sb || !currentUser || busy || !id) return;
+          setBusy(true);
+          setSync("", "削除中…");
+          sb.from(TABLE).delete().eq("id", id)
+            .then(function (res) {
+              if (res.error) throw res.error;
+              entries = entries.filter(function (e) { return e.id !== id; });
+              setSync("ok", "同期済み");
+              showError("");
+              setBusy(false);
+              render(true);
+            })
+            .catch(function (err) {
+              setBusy(false);
+              setSync("err", "削除エラー");
+              showError("削除できませんでした。もう一度お試しください。（" + (err && err.message ? err.message : err) + "）");
+            });
+        }
+
+        function animateTotal(to) {
+          if (animFrame) cancelAnimationFrame(animFrame);
+          var from = displayedTotal;
+          var start = null;
+          var dur = 550;
+          function step(ts) {
+            if (!start) start = ts;
+            var t = Math.min((ts - start) / dur, 1);
+            var eased = 1 - Math.pow(1 - t, 3);
+            var val = Math.round(from + (to - from) * eased);
+            totalNum.textContent = yen(val);
+            document.getElementById("wTotal").textContent = yen(val);
+            if (t < 1) animFrame = requestAnimationFrame(step);
+            else displayedTotal = to;
+          }
+          animFrame = requestAnimationFrame(step);
+        }
+
+        function render(animate) {
+          var total = currentTotal();
+          if (animate) animateTotal(total);
+          else {
+            totalNum.textContent = yen(total);
+            document.getElementById("wTotal").textContent = yen(total);
+            displayedTotal = total;
+          }
+
+          var pct = Math.min(100, Math.round((total / GOAL) * 100));
+          progressFill.style.width = pct + "%";
+          progressBar.setAttribute("aria-valuenow", String(pct));
+          pctLabel.textContent = pct + "%";
+          document.getElementById("wFill").style.width = pct + "%";
+
+          var rest = GOAL - total;
+          if (total === 0) {
+            totalSub.textContent = "まだ記録なし。最初の一食から始めよう。";
+          } else if (rest > 0) {
+            totalSub.innerHTML = "目標まであと <strong>" + yen(rest) + "円</strong>。この調子で積み上げよう。";
+          } else {
+            totalSub.innerHTML = "目標を超えた分もぜんぶ貯金。<strong>+" + yen(total - GOAL) + "円</strong> の上積み中！";
+          }
+          document.getElementById("wSub").textContent =
+            rest > 0 ? "目標 35,000円まで あと" + yen(rest) + "円" : "月目標 35,000円 達成！";
+          goalBanner.classList.toggle("show", total >= GOAL);
+          if (prevTotalForGoal < GOAL && total >= GOAL && prevTotalForGoal !== 0) burstConfetti();
+          if (total > 0) prevTotalForGoal = total;
+          // 統計とマイルストーン
+          var stats = computeStats();
+          document.getElementById("statToday").innerHTML = "+" + yen(stats.todayTotal) + "<small> 円</small>";
+          document.getElementById("statWeek").innerHTML = "+" + yen(stats.weekTotal) + "<small> 円</small>";
+          document.getElementById("statDays").innerHTML = stats.daysCount + "<small> 日</small>";
+          document.getElementById("statStreak").innerHTML = stats.streak + "<small> 日</small>";
+          var msNote = document.getElementById("milestoneNote");
+          if (total >= GOAL) msNote.textContent = "月目標を達成しました。超えた分もそのまま貯金になります。";
+          else if (pct >= 75) msNote.textContent = "75%を超えました。あと少しで目標達成です。";
+          else if (pct >= 50) msNote.textContent = "折り返しを過ぎました。後半も同じペースで積み上げましょう。";
+          else if (pct >= 25) msNote.textContent = "25%に到達しました。次は折り返しの50%（17,500円）が目安です。";
+          else msNote.textContent = "まずは目標の25%（8,750円）が最初の目安です。";
+          renderChart();
+          if (typeof updateCustomPreview === "function") { try { updateCustomPreview(false); } catch (e) {} }
+
+          // メニューごとの今月の回数（ペースや目標回数はなし）
+          MENUS.forEach(function (m) {
+            var btn = grid.querySelector('[data-menu="' + m.id + '"]');
+            if (!btn) return;
+            var c = countOf(m.id);
+            var badge = btn.querySelector("[data-count]");
+            badge.textContent = c + "回";
+            badge.classList.toggle("done", c > 0);
+            var planText = btn.querySelector("[data-plantext]");
+            if (c > 0) {
+              var sum = entries.filter(function (e) { return e.menuId === m.id; }).reduce(function (s, e) { return s + e.amount; }, 0);
+              var c1 = entries.filter(function (e) { return e.menuId === m.id && e.persons === 1; }).length;
+              var c2 = c - c1;
+              var detail = "";
+              if (c1 > 0 && c2 > 0) detail = "（2人分" + c2 + "回・1人分" + c1 + "回）";
+              else if (c1 > 0) detail = "（1人分）";
+              planText.innerHTML = "今月 " + c + "回" + detail + " · 合計 +" + yen(sum) + "円";
+            } else planText.innerHTML = "食べたらタップで記録";
+          });
+
+          // カレンダー・日付バー・日別詳細
+          renderDateBar();
+          renderCalendar();
+          renderDayDetail();
+
+          // 履歴（新しい順・日付つき）
+          histCount.textContent = entries.length ? entries.length + "件" : "";
+          if (!entries.length) {
+            historyCard.innerHTML = '<div class="hist-empty">まだ記録がありません。<br>上のボタンを押すと、ここに貯まっていきます。</div>';
+          } else {
+            historyCard.innerHTML = entries.slice().reverse().map(function (e) {
+              var m = MENUS.filter(function (x) { return x.id === e.menuId; })[0];
+              var datePart = e.dateKey ? shortLabelOf(e.dateKey) + (e.dateKey === todayKey ? " 今日" : "") : "";
+              var pBadge = e.persons === 1 ? '<span class="persons-badge is-solo">1人分</span>' : '<span class="persons-badge">2人分</span>';
+              return '<div class="hist-row">' +
+                '<span class="h-name">' + (m ? escapeHtml(m.name) : escapeHtml(e.menuName || "")) + '</span>' + pBadge +
+                '<span class="h-time">' + datePart + " " + e.time + ((currentUser && e.createdBy && e.createdBy !== currentUser.id) ? " · パートナー" : "") + '</span>' +
+                '<span class="h-amt">+' + yen(e.amount) + '円</span>' +
+                '<button type="button" class="row-del" data-del="' + escapeHtml(String(e.id)) + '" aria-label="' + escapeHtml(e.menuName || "") + 'の記録を削除">削除</button>' +
+              '</div>';
+            }).join("");
+            historyCard.querySelectorAll("[data-del]").forEach(function (b) {
+              b.addEventListener("click", function () { deleteEntryById(b.getAttribute("data-del")); });
+            });
+          }
+          undoBtn.disabled = !entries.length;
+          resetBtn.disabled = !entries.length;
+        }
+
+        /* ---------- 操作 ---------- */
+        function flyCoin(amount) {
+          var coin = document.createElement("span");
+          coin.className = "fly-coin";
+          coin.textContent = "+" + yen(amount);
+          coin.style.right = "22px";
+          coin.style.top = "64px";
+          jarCard.appendChild(coin);
+          requestAnimationFrame(function () { coin.classList.add("go"); });
+          setTimeout(function () { coin.remove(); }, 1100);
+        }
+
+        /* ---------- Supabase 読み書き ---------- */
+        var syncDot = document.getElementById("syncDot");
+        var syncText = document.getElementById("syncText");
+        var errorBanner = document.getElementById("errorBanner");
+        function setSync(state, text) {
+          syncDot.className = "sync-dot" + (state === "ok" ? " ok" : state === "err" ? " err" : "");
+          syncText.textContent = text;
+        }
+        function showError(msg) {
+          if (!msg) { errorBanner.classList.remove("show"); errorBanner.textContent = ""; return; }
+          errorBanner.textContent = msg;
+          errorBanner.classList.add("show");
+        }
+        function setBusy(v) {
+          busy = v;
+          grid.querySelectorAll(".menu-btn").forEach(function (b) { b.disabled = v; });
+          undoBtn.disabled = v || !entries.length;
+          resetBtn.disabled = v || !entries.length;
+        }
+
+        function fetchEntries(animate) {
+          if (!sb || !currentUser) return Promise.resolve();
+          setSync("", "同期中…");
+          return sb.from(TABLE).select("*").order("created_at", { ascending: true })
+            .then(function (res) {
+              if (res.error) throw res.error;
+              entries = (res.data || []).map(rowToEntry);
+              ensureCustomMenusFromEntries();
+              setSync("ok", "同期済み");
+              showError("");
+              render(!!animate);
+            })
+            .catch(function (err) {
+              setSync("err", "同期エラー");
+              showError("記録を読み込めませんでした。通信環境を確認して「更新」を押してください。（" + (err && err.message ? err.message : err) + "）");
+            });
+        }
+
+        function addEntry(menu, persons, overrideAmount) {
+          if (!sb || !currentUser || busy) return;
+          var p = persons === 1 ? 1 : 2;
+          var recAmount = (typeof overrideAmount === "number" && overrideAmount > 0) ? overrideAmount : amountForPersons(menu, p);
+          var recName = menu.name + personsSuffix(p);
+          setBusy(true);
+          setSync("", "保存中…");
+          // 選択中の日付で記録する（初期は今日）
+          sb.from(TABLE).insert({
+            entry_date: selectedDateKey,
+            menu: recName,
+            amount: recAmount,
+            created_by: currentUser.id
+          }).select().single()
+            .then(function (res) {
+              if (res.error) throw res.error;
+              entries.push(rowToEntry(res.data));
+              setSync("ok", "同期済み");
+              showError("");
+              var sd = parseKey(selectedDateKey);
+              viewYear = sd.getFullYear();
+              viewMonth = sd.getMonth();
+              setBusy(false);
+              render(true);
+              flyCoin(recAmount);
+              totalNum.classList.remove("pulse");
+              void totalNum.offsetWidth;
+              totalNum.classList.add("pulse");
+            })
+            .catch(function (err) {
+              setBusy(false);
+              setSync("err", "保存エラー");
+              showError("記録を保存できませんでした。もう一度お試しください。（" + (err && err.message ? err.message : err) + "）");
+            });
+        }
+
+        /* ---------- 自由記録フォーム ---------- */
+        var customName = document.getElementById("customName");
+        var customCost = document.getElementById("customCost");
+        var customAmount = document.getElementById("customAmount");
+        var customPreviewAmt = document.getElementById("customPreviewAmt");
+        var customPreviewText = document.getElementById("customPreviewText");
+        function updateCustomPreview(fromCost) {
+          var amtLabel = document.getElementById("customAmountLabel");
+          if (amtLabel) amtLabel.textContent = "節約額・" + selectedPersons + "人分（円）";
+          if (fromCost) {
+            var cost = parseInt(customCost.value, 10);
+            if (!isNaN(cost) && cost >= 0) {
+              var calc = (BASE_PER_PERSON - cost) * selectedPersons;
+              customAmount.value = calc > 0 ? String(calc) : "";
+            }
+          }
+          var amt = parseInt(customAmount.value, 10);
+          if (!isNaN(amt) && amt > 0) {
+            customPreviewAmt.textContent = "+" + yen(amt) + "円";
+            var nm = customName.value.trim();
+            var baseText = nm ? "「" + nm + "」を " + labelOf(selectedDateKey) + " に記録します" : labelOf(selectedDateKey) + " に記録します";
+            customPreviewText.textContent = baseText + "（" + selectedPersons + "人分）";
+          } else {
+            customPreviewAmt.textContent = "+0円";
+            customPreviewText.textContent = "いつもの平均 1人 1,083円 との差額 × " + selectedPersons + "人分で計算します。実費が1,083円未満のメニューを入れると、ここに節約額が出ます";
+          }
+        }
+        customCost.addEventListener("input", function () { updateCustomPreview(true); });
+        customAmount.addEventListener("input", function () { updateCustomPreview(false); });
+        customName.addEventListener("input", function () { updateCustomPreview(false); });
+        document.getElementById("customClear").addEventListener("click", function () {
+          customName.value = ""; customCost.value = ""; customAmount.value = "";
+          updateCustomPreview(false); customName.focus();
+        });
+        document.getElementById("customForm").addEventListener("submit", function (ev) {
+          ev.preventDefault();
+          var name = customName.value.trim();
+          var amt = parseInt(customAmount.value, 10);
+          if (!name) { showError("自由記録のメニュー名を入力してください。"); customName.focus(); return; }
+          if (isNaN(amt) || amt <= 0) { showError("節約額が計算できませんでした。1人分の実費を1,083円未満で入れるか、節約額を直接入力してください。"); return; }
+          if (amt > 10000) { showError("節約額が大きすぎます。入力を確認してください。"); return; }
+          showError("");
+          var existing = menuByName[name];
+          var menuObj;
+          if (!existing) {
+            // 新規カスタムメニューは2人分に換算した金額を基準として登録し、今回分は人数分の金額で記録する
+            var baseAmt = selectedPersons === 1 ? amt * 2 : amt;
+            menuObj = { id: slugForCustom(name), name: name, desc: "自由記録で追加したメニュー", amount: baseAmt, custom: true };
+            MENUS.push(menuObj); rebuildMenuIndex(); buildMenuGrid(); buildPlanList();
+            addEntry(menuObj, selectedPersons, amt);
+          } else if (amountForPersons(existing, selectedPersons) !== amt) {
+            // 既存メニューでも金額が違う場合は、今回入力した金額をそのまま記録する
+            addEntry(existing, selectedPersons, amt);
+          } else {
+            addEntry(existing, selectedPersons);
+          }
+          customName.value = ""; customCost.value = ""; customAmount.value = "";
+          updateCustomPreview(false);
+        });
+
+        /* ---------- 人数切り替え ---------- */
+        var persons1Btn = document.getElementById("persons1Btn");
+        var persons2Btn = document.getElementById("persons2Btn");
+        var personsNote = document.getElementById("personsNote");
+        var menuPersonsHint = document.getElementById("menuPersonsHint");
+        function setPersons(p) {
+          selectedPersons = p === 1 ? 1 : 2;
+          if (persons1Btn && persons2Btn) {
+            persons1Btn.classList.toggle("is-active", selectedPersons === 1);
+            persons2Btn.classList.toggle("is-active", selectedPersons === 2);
+            persons1Btn.setAttribute("aria-pressed", selectedPersons === 1 ? "true" : "false");
+            persons2Btn.setAttribute("aria-pressed", selectedPersons === 2 ? "true" : "false");
+          }
+          if (personsNote) personsNote.textContent = selectedPersons === 1
+            ? "1人で食べたときはこちら。金額は1人分（2人分の半分）で入ります。"
+            : "2人で食べたときはこちら。金額は2人分で入ります。";
+          if (menuPersonsHint) menuPersonsHint.textContent = "いまは" + selectedPersons + "人分で記録します";
+          buildMenuGrid();
+          render(false);
+          // 自由記録のプレビューも人数に合わせて再計算する（実費が入っていれば再計算）
+          try {
+            var hasCost = customCost && customCost.value !== "";
+            updateCustomPreview(!!hasCost);
+          } catch (e) {}
+        }
+        if (persons1Btn) persons1Btn.addEventListener("click", function () { setPersons(1); });
+        if (persons2Btn) persons2Btn.addEventListener("click", function () { setPersons(2); });
+
+        /* ---------- 日付ナビゲーション ---------- */
+        function shiftSelectedBy(days) {
+          var d = parseKey(selectedDateKey);
+          d.setDate(d.getDate() + days);
+          selectDate(dateKeyOf(d), true);
+        }
+        document.getElementById("prevDayBtn").addEventListener("click", function () { shiftSelectedBy(-1); });
+        document.getElementById("nextDayBtn").addEventListener("click", function () { shiftSelectedBy(1); });
+        document.getElementById("goTodayBtn").addEventListener("click", function () { selectDate(todayKey, false); });
+        datePicker.addEventListener("change", function () {
+          if (datePicker.value) selectDate(datePicker.value, false);
+        });
+        document.getElementById("prevMonthBtn").addEventListener("click", function () {
+          viewMonth -= 1;
+          if (viewMonth < 0) { viewMonth = 11; viewYear -= 1; }
+          render(false);
+        });
+        document.getElementById("nextMonthBtn").addEventListener("click", function () {
+          viewMonth += 1;
+          if (viewMonth > 11) { viewMonth = 0; viewYear += 1; }
+          render(false);
+        });
+
+        undoBtn.addEventListener("click", function () {
+          if (!sb || !currentUser || busy || !entries.length) return;
+          var last = entries[entries.length - 1];
+          setBusy(true);
+          setSync("", "削除中…");
+          sb.from(TABLE).delete().eq("id", last.id)
+            .then(function (res) {
+              if (res.error) throw res.error;
+              entries.pop();
+              setSync("ok", "同期済み");
+              showError("");
+              setBusy(false);
+              render(true);
+            })
+            .catch(function (err) {
+              setBusy(false);
+              setSync("err", "削除エラー");
+              showError("取り消しできませんでした。もう一度お試しください。（" + (err && err.message ? err.message : err) + "）");
+            });
+        });
+
+        var dialog = document.getElementById("resetDialog");
+        resetBtn.addEventListener("click", function () { dialog.classList.add("open"); });
+        document.getElementById("resetCancel").addEventListener("click", function () { dialog.classList.remove("open"); });
+        document.getElementById("resetOk").addEventListener("click", function () {
+          dialog.classList.remove("open");
+          if (!sb || !currentUser || busy || !entries.length) return;
+          var ids = entries.map(function (e) { return e.id; });
+          setBusy(true);
+          setSync("", "削除中…");
+          sb.from(TABLE).delete().in("id", ids)
+            .then(function (res) {
+              if (res.error) throw res.error;
+              entries = [];
+              setSync("ok", "同期済み");
+              showError("");
+              setBusy(false);
+              render(true);
+            })
+            .catch(function (err) {
+              setBusy(false);
+              setSync("err", "削除エラー");
+              showError("リセットできませんでした。もう一度お試しください。（" + (err && err.message ? err.message : err) + "）");
+            });
+        });
+        dialog.addEventListener("click", function (ev) {
+          if (ev.target === dialog) dialog.classList.remove("open");
+        });
+
+        /* ---------- 認証（Supabase Auth） ---------- */
+        var authView = document.getElementById("authView");
+        var appMain = document.getElementById("appMain");
+        var authForm = document.getElementById("authForm");
+        var authMsg = document.getElementById("authMsg");
+        var authSubmit = document.getElementById("authSubmit");
+        var authToggleBtn = document.getElementById("authToggleBtn");
+        var authToggleText = document.getElementById("authToggleText");
+        var authMode = "login";
+        var entered = false;
+        var realtimeStarted = false;
+
+        function showAuthMsg(msg, ok) {
+          authMsg.textContent = msg || "";
+          authMsg.className = "auth-msg" + (msg ? " show " + (ok ? "ok" : "err") : "");
+        }
+        function setAuthMode(mode) {
+          authMode = mode;
+          authSubmit.textContent = mode === "login" ? "ログインする" : "新規登録する";
+          authToggleText.textContent = mode === "login" ? "アカウントがまだの方は" : "アカウントがある方は";
+          authToggleBtn.textContent = mode === "login" ? "新規登録はこちら" : "ログインはこちら";
+          document.getElementById("authPassword").setAttribute("autocomplete", mode === "login" ? "current-password" : "new-password");
+          showAuthMsg("");
+        }
+        authToggleBtn.addEventListener("click", function () {
+          setAuthMode(authMode === "login" ? "signup" : "login");
+        });
+
+        function friendlyAuthError(err) {
+          var m = err && err.message ? err.message : String(err);
+          if (/Invalid login credentials/i.test(m)) return "メールアドレスまたはパスワードが違います。";
+          if (/already registered/i.test(m)) return "このメールアドレスは登録済みです。ログインしてください。";
+          if (/Password should be/i.test(m)) return "パスワードが短すぎます。8文字以上にしてください。";
+          if (/Email not confirmed/i.test(m)) return "メール確認がまだ終わっていません。届いた確認メールのリンクを開いてからログインしてください。";
+          if (/rate limit/i.test(m)) return "試行回数が多すぎます。少し待ってからもう一度お試しください。";
+          return m;
+        }
+
+        authForm.addEventListener("submit", function (ev) {
+          ev.preventDefault();
+          if (!sb) { showAuthMsg("接続ライブラリを読み込めませんでした。通信環境を確認して、ページを開き直してください。"); return; }
+          var email = document.getElementById("authEmail").value.trim();
+          var password = document.getElementById("authPassword").value;
+          if (!email || !password) { showAuthMsg("メールアドレスとパスワードを入力してください。"); return; }
+          if (password.length < 8) { showAuthMsg("パスワードは8文字以上にしてください。"); return; }
+          authSubmit.disabled = true;
+          authSubmit.textContent = authMode === "login" ? "ログイン中…" : "登録中…";
+          var done = function () {
+            authSubmit.disabled = false;
+            authSubmit.textContent = authMode === "login" ? "ログインする" : "新規登録する";
+          };
+          if (authMode === "login") {
+            sb.auth.signInWithPassword({ email: email, password: password })
+              .then(function (res) {
+                done();
+                if (res.error) { showAuthMsg(friendlyAuthError(res.error)); return; }
+                if (res.data && res.data.user) enterApp(res.data.user);
+              })
+              .catch(function (err) { done(); showAuthMsg(friendlyAuthError(err)); });
+          } else {
+            sb.auth.signUp({ email: email, password: password })
+              .then(function (res) {
+                done();
+                if (res.error) { showAuthMsg(friendlyAuthError(res.error)); return; }
+                if (res.data && res.data.session && res.data.user) {
+                  enterApp(res.data.user);
+                } else {
+                  showAuthMsg("登録を受け付けました。確認メールが届いたら、メール内のリンクを開いてからログインしてください。", true);
+                  setAuthMode("login");
+                }
+              })
+              .catch(function (err) { done(); showAuthMsg(friendlyAuthError(err)); });
+          }
+        });
+
+        function startRealtime() {
+          if (!sb || realtimeStarted) return;
+          realtimeStarted = true;
+          try {
+            sb.channel("savings-entries-changes")
+              .on("postgres_changes", { event: "*", schema: "public", table: TABLE }, function () {
+                if (currentUser && !busy) fetchEntries(false);
+              })
+              .subscribe();
+          } catch (err) { /* リアルタイムが無効でも定期更新で反映する */ }
+          setInterval(function () {
+            if (currentUser && !busy && document.visibilityState === "visible") fetchEntries(false);
+          }, 30000);
+          document.addEventListener("visibilitychange", function () {
+            if (currentUser && !busy && document.visibilityState === "visible") fetchEntries(false);
+          });
+        }
+
+        function enterApp(user) {
+          if (entered && currentUser && currentUser.id === user.id) return;
+          entered = true;
+          currentUser = user;
+          document.getElementById("accountEmail").textContent = user.email || "";
+          authView.hidden = true;
+          appMain.hidden = false;
+          fetchEntries(false);
+          startRealtime();
+        }
+        function exitApp() {
+          entered = false;
+          currentUser = null;
+          entries = [];
+          appMain.hidden = true;
+          authView.hidden = false;
+          render(false);
+        }
+
+        document.getElementById("logoutBtn").addEventListener("click", function () {
+          if (!sb) { exitApp(); return; }
+          sb.auth.signOut().then(function () { exitApp(); }).catch(function () { exitApp(); });
+        });
+        document.getElementById("refreshBtn").addEventListener("click", function () {
+          if (!busy) fetchEntries(false);
+        });
+
+        render(false);
+
+        /* ---------- 起動：保存済みセッションで自動ログイン ---------- */
+        if (!sb) {
+          showAuthMsg("接続ライブラリを読み込めませんでした。通信環境を確認して、ページを開き直してください。");
+          authSubmit.disabled = true;
+        } else {
+          sb.auth.getSession()
+            .then(function (res) {
+              var session = res && res.data ? res.data.session : null;
+              if (session && session.user) enterApp(session.user);
+            })
+            .catch(function () { /* 未ログインとしてログイン画面のまま */ });
+          sb.auth.onAuthStateChange(function (event, session) {
+            if (session && session.user) enterApp(session.user);
+            else if (event === "SIGNED_OUT") exitApp();
+          });
+        }
+      })();
+    </script>
+  </body>
+</html>
